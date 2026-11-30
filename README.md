@@ -2,7 +2,7 @@
 
 This repo contains the [workflow](./main.py) to save knowledge into the Milvus Vector Database:
 
-* load the content retrieved by the [Ai4EOSC Knowledge extractors](https://github.com/ai4os/knowledge-extractors),
+* load the content retrieved by the [AI4EOSC Knowledge extractors](https://github.com/ai4os/knowledge-extractors),
 * delete from Milvus DB the old content that no longer exists in the web,
 * for each webpage, hash the content and check against previous hash,
 * if the content was updated, chunk it, create embeddings and save in Milvus DB,

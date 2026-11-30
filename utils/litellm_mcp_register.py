@@ -14,7 +14,7 @@ load_dotenv()
 
 MCP_NAME = "knowledge_milvus"
 MCP_DESCRIPTION = "MCP server to perform RAG on our Milvus collections "
-MCP_ENDPOINT = "https://mcp-knowledge-milvus-mcp.ifca-deployments.cloud.ai4eosc.eu/mcp"
+MCP_ENDPOINT = "https://mcp-knowledge-milvus.ifca-deployments.cloud.ai4eosc.eu/mcp"
 
 LITELLM_KEY = os.environ["LITELLM_KEY"]
 MCP_AUTH = os.environ["MCP_AUTH"]
@@ -26,7 +26,7 @@ payload = {
     "description": MCP_DESCRIPTION,
     "url": MCP_ENDPOINT,
     "transport": "http",
-    "allow_all_keys": True,
+    "allow_all_keys": False,  # not needed since we include it in the "public" access group
     "extra_headers": ["x-user-token"],  # to allow to forward Keycloak JWT
     "static_headers": {
         "Authorization": f"Basic {MCP_AUTH}"
@@ -61,3 +61,38 @@ print(f"\nHealth check status code: {health_resp.status_code}")
 status = health_resp.json()[0]['status']
 indicator = "🟢" if status == 'healthy' else "🔴"
 print(f"\nHealth check status: {indicator} {status}")
+
+# Add MCP server to 'public' access group
+ag_resp = requests.get(
+    f"{BASE_URL}/v1/access_group",
+    headers=headers,
+)
+ag_resp.raise_for_status()
+public_group = next(
+    (ag for ag in ag_resp.json() if ag.get("access_group_name") == "public"),
+    None,
+)
+if public_group and server_id:
+    current_servers = public_group.get("access_mcp_server_ids") or []
+    if server_id not in current_servers:
+        update_payload = {
+            "access_group_name": public_group.get("access_group_name"),
+            "description": public_group.get("description"),
+            "access_model_names": public_group.get("access_model_names") or [],
+            "access_mcp_server_ids": current_servers + [server_id],
+            "access_agent_ids": public_group.get("access_agent_ids") or [],
+            "assigned_team_ids": public_group.get("assigned_team_ids") or [],
+            "assigned_key_ids": public_group.get("assigned_key_ids") or [],
+        }
+        ag_id = public_group.get("access_group_id")
+        update_resp = requests.put(
+            f"{BASE_URL}/v1/access_group/{ag_id}",
+            headers=headers,
+            json=update_payload,
+        )
+        update_resp.raise_for_status()
+        print(f"\nAdded {MCP_NAME} to 'public' access group")
+elif not public_group:
+    raise Exception("\n⚠️ 'public' access group not found")
+else:
+    raise Exception("\n⚠️ server_id not available; skipped access group update")
